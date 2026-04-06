@@ -2,10 +2,11 @@
 
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { useQueryClient } from '@tanstack/react-query';
 import api, { setAccessToken, getAccessToken } from '@/lib/api';
+import type { User } from '@/types';
 
 const RAW_API = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api/v1';
-import type { User } from '@/types';
 
 interface AuthContextValue {
   user: User | null;
@@ -21,6 +22,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
 
   const fetchMe = useCallback(async () => {
     try {
@@ -33,8 +35,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Use raw axios (not intercepted api instance) to avoid the 401 interceptor
-    // triggering a redirect loop when there's no refresh token cookie yet.
     axios
       .post(`${RAW_API}/auth/refresh`, {}, { withCredentials: true })
       .then(({ data }) => {
@@ -48,12 +48,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchMe]);
 
   const login = async (email: string, password: string) => {
+    queryClient.clear(); // wipe previous user's cached data
     const { data } = await api.post('/auth/login', { email, password });
     setAccessToken(data.accessToken);
     setUser(data.user);
   };
 
   const register = async (name: string, email: string, password: string) => {
+    queryClient.clear();
     const { data } = await api.post('/auth/register', { name, email, password });
     setAccessToken(data.accessToken);
     setUser(data.user);
@@ -65,6 +67,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setAccessToken(null);
       setUser(null);
+      queryClient.clear(); // wipe all cached data on logout
     }
   };
 

@@ -2,10 +2,12 @@ import { Request, Response, NextFunction } from 'express';
 import * as authService from '../services/auth.service';
 import { prisma } from '../config/database';
 
+const isProd = process.env.NODE_ENV === 'production';
+
 const COOKIE_OPTS = {
   httpOnly: true,
-  sameSite: 'strict' as const,
-  secure: process.env.NODE_ENV === 'production',
+  sameSite: isProd ? ('none' as const) : ('strict' as const),
+  secure: isProd,
   maxAge: 7 * 24 * 60 * 60 * 1000,
 };
 
