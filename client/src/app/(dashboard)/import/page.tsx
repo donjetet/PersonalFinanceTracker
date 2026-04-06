@@ -115,7 +115,7 @@ export default function ImportPage() {
   return (
     <div>
       <Topbar title="Import CSV" />
-      <div className="p-6 max-w-2xl">
+      <div className="p-4 sm:p-6 max-w-2xl">
         <div className="mb-6 flex items-center gap-2 text-sm">
           {(['UPLOAD', 'MAP', 'PREVIEW', 'DONE'] as Step[]).map((s, i) => (
             <span key={s} className={`flex items-center gap-2 ${state.step === s ? 'font-semibold text-blue-600' : 'text-gray-400'}`}>

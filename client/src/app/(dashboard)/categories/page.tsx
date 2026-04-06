@@ -97,7 +97,7 @@ export default function CategoriesPage() {
         title="Categories"
         actions={<Button onClick={() => setShowCreate(true)}>+ New Category</Button>}
       />
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {isLoading ? (
           <PageSpinner />
         ) : (

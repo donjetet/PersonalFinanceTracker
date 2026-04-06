@@ -44,7 +44,7 @@ export default function RecurringPage() {
         title="Recurring Transactions"
         actions={<Button onClick={() => setShowCreate(true)}>+ New Rule</Button>}
       />
-      <div className="p-6">
+      <div className="p-4 sm:p-6">
         {isLoading ? (
           <PageSpinner />
         ) : rules?.length === 0 ? (
@@ -53,8 +53,8 @@ export default function RecurringPage() {
             <p className="text-sm">No recurring rules yet</p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-            <table className="w-full text-sm">
+          <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
+            <table className="w-full min-w-[700px] text-sm">
               <thead className="bg-gray-50 text-gray-600">
                 <tr>
                   <th className="px-4 py-3 text-left font-medium">Description</th>

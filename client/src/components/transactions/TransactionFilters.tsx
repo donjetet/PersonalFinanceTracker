@@ -36,7 +36,7 @@ export function TransactionFilters({ filters, onChange, onReset }: Props) {
         placeholder="Search..."
         value={filters.search}
         onChange={(e) => update('search', e.target.value)}
-        className="w-40"
+        className="w-full sm:w-40"
       />
       <Select
         options={[
@@ -46,25 +46,25 @@ export function TransactionFilters({ filters, onChange, onReset }: Props) {
         ]}
         value={filters.type}
         onChange={(e) => update('type', e.target.value)}
-        className="w-36"
+        className="w-full sm:w-36"
       />
       <Select
         options={categoryOptions}
         value={filters.categoryId}
         onChange={(e) => update('categoryId', e.target.value)}
-        className="w-44"
+        className="w-full sm:w-44"
       />
       <Input
         type="date"
         value={filters.startDate}
         onChange={(e) => update('startDate', e.target.value)}
-        className="w-40"
+        className="w-full sm:w-40"
       />
       <Input
         type="date"
         value={filters.endDate}
         onChange={(e) => update('endDate', e.target.value)}
-        className="w-40"
+        className="w-full sm:w-40"
       />
       <Button variant="secondary" size="sm" onClick={onReset}>
         Reset

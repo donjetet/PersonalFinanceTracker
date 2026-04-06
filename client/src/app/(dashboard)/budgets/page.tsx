@@ -40,8 +40,8 @@ export default function BudgetsPage() {
         title="Budgets"
         actions={<Button onClick={() => setShowCreate(true)}>+ Set Budget</Button>}
       />
-      <div className="p-6 space-y-4">
-        <div className="flex items-center gap-3 rounded-xl border border-gray-200 bg-white p-4">
+      <div className="p-4 sm:p-6 space-y-4">
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-white p-4">
           <span className="text-sm text-gray-600 font-medium">Period:</span>
           <select
             value={selMonth}

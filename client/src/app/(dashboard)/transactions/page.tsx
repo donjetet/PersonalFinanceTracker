@@ -39,7 +39,7 @@ export default function TransactionsPage() {
           <Button onClick={() => setShowCreate(true)}>+ Add Transaction</Button>
         }
       />
-      <div className="p-6 space-y-4">
+      <div className="p-4 sm:p-6 space-y-4">
         <TransactionFilters
           filters={filters}
           onChange={(f) => { setFilters(f); setPage(1); }}
