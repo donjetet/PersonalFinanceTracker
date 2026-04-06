@@ -21,8 +21,11 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
-  console.error('Invalid environment variables:', parsed.error.flatten().fieldErrors);
+  console.error('❌ Invalid environment variables:');
+  console.error(JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
+  console.error('Available env keys:', Object.keys(process.env).filter(k => !k.includes('SECRET') && !k.includes('PASSWORD')));
   process.exit(1);
 }
 
 export const env = parsed.data;
+console.log('✅ Environment validated. PORT:', parsed.data.PORT);
