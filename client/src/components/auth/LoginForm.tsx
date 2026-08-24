@@ -1,18 +1,21 @@
 'use client';
 
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useRouter } from 'next/navigation';
-import toast from 'react-hot-toast';
-import { useAuth } from '@/providers/AuthProvider';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { z } from 'zod';
+import { PasswordInput } from '@/components/auth/PasswordInput';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { errorMessage } from '@/lib/utils';
+import { useAuth } from '@/providers/AuthProvider';
 
 const schema = z.object({
-  email: z.string().email('Invalid email'),
-  password: z.string().min(1, 'Password required'),
+  email: z.string().min(1, 'Enter your email').email('Enter a valid email address'),
+  password: z.string().min(1, 'Enter your password'),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -20,6 +23,8 @@ type FormData = z.infer<typeof schema>;
 export function LoginForm() {
   const { login } = useAuth();
   const router = useRouter();
+  const [formError, setFormError] = useState<string | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -27,40 +32,47 @@ export function LoginForm() {
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data: FormData) => {
+    setFormError(null);
     try {
       await login(data.email, data.password);
       router.push('/dashboard');
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Login failed';
-      toast.error(msg);
+    } catch (err) {
+      // Shown inline rather than as a toast: it belongs next to the fields.
+      setFormError(errorMessage(err, 'That email and password did not match'));
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      {formError && <Alert tone="error">{formError}</Alert>}
+
       <Input
         label="Email"
         type="email"
-        id="email"
+        autoComplete="email"
         placeholder="you@example.com"
+        required
         error={errors.email?.message}
         {...register('email')}
       />
-      <Input
+
+      <PasswordInput
         label="Password"
-        type="password"
-        id="password"
-        placeholder="••••••••"
+        autoComplete="current-password"
+        placeholder="Your password"
+        required
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" className="w-full" isLoading={isSubmitting} size="lg">
+
+      <Button type="submit" size="lg" fullWidth isLoading={isSubmitting}>
         Sign in
       </Button>
-      <p className="text-center text-sm text-gray-600">
-        No account?{' '}
-        <Link href="/register" className="font-medium text-blue-600 hover:underline">
-          Register
+
+      <p className="text-center text-sm text-ink-500">
+        No account yet?{' '}
+        <Link href="/register" className="font-medium text-accent-600 hover:underline">
+          Create one
         </Link>
       </p>
     </form>

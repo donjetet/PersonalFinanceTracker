@@ -14,10 +14,14 @@ export function useAnalyticsSummary(month?: number, year?: number) {
   });
 }
 
-export function useSpendingTrend(months = 6) {
+/** Monthly totals for the `months` periods ending with the given month. */
+export function useSpendingTrend(months = 6, month?: number, year?: number) {
   return useQuery<SpendingTrendItem[]>({
-    queryKey: ['analytics', 'spending-trend', months],
-    queryFn: () => api.get('/analytics/spending-trend', { params: { months } }).then((r) => r.data),
+    queryKey: ['analytics', 'spending-trend', months, month, year],
+    queryFn: () =>
+      api
+        .get('/analytics/spending-trend', { params: { months, month, year } })
+        .then((r) => r.data),
   });
 }
 

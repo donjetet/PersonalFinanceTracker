@@ -1,15 +1,37 @@
 'use client';
 
+import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { useReducer } from 'react';
 import toast from 'react-hot-toast';
-import { Topbar } from '@/components/layout/Topbar';
 import { CsvDropzone } from '@/components/import/CsvDropzone';
-import { Button } from '@/components/ui/Button';
+import { PageBody, PageHeader } from '@/components/layout/PageHeader';
+import { Alert } from '@/components/ui/Alert';
+import { Button, LinkButton } from '@/components/ui/Button';
+import { Card, CardHeader } from '@/components/ui/Card';
 import { Select } from '@/components/ui/Select';
+import { Stepper } from '@/components/ui/Stepper';
+import { Table, TableWrap, Td, Th, Tr } from '@/components/ui/Table';
 import { useCategories } from '@/hooks/useCategories';
 import api from '@/lib/api';
+import { errorMessage } from '@/lib/utils';
 
 type Step = 'UPLOAD' | 'MAP' | 'PREVIEW' | 'DONE';
+
+const STEPS: { key: Step; label: string }[] = [
+  { key: 'UPLOAD', label: 'Upload' },
+  { key: 'MAP', label: 'Map columns' },
+  { key: 'PREVIEW', label: 'Review' },
+  { key: 'DONE', label: 'Done' },
+];
+
+interface Mapping {
+  type: string;
+  amount: string;
+  description: string;
+  date: string;
+  categoryId: string;
+  notes: string;
+}
 
 interface State {
   step: Step;
@@ -17,22 +39,21 @@ interface State {
   headers: string[];
   preview: Record<string, string>[];
   totalRows: number;
-  mapping: {
-    type: string;
-    amount: string;
-    description: string;
-    date: string;
-    categoryId: string;
-    notes: string;
-  };
+  mapping: Mapping;
   result: { inserted: number; skipped: number } | null;
   isLoading: boolean;
 }
 
 type Action =
   | { type: 'SET_FILE'; file: File }
-  | { type: 'SET_PREVIEW'; headers: string[]; preview: Record<string, string>[]; totalRows: number }
-  | { type: 'SET_MAPPING'; key: string; value: string }
+  | {
+      type: 'SET_PREVIEW';
+      headers: string[];
+      preview: Record<string, string>[];
+      totalRows: number;
+      mapping: Partial<Mapping>;
+    }
+  | { type: 'SET_MAPPING'; key: keyof Mapping; value: string }
   | { type: 'SET_STEP'; step: Step }
   | { type: 'SET_LOADING'; value: boolean }
   | { type: 'SET_RESULT'; result: { inserted: number; skipped: number } }
@@ -51,20 +72,63 @@ const initialState: State = {
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case 'SET_FILE': return { ...state, file: action.file };
-    case 'SET_PREVIEW': return { ...state, headers: action.headers, preview: action.preview, totalRows: action.totalRows, step: 'MAP' };
-    case 'SET_MAPPING': return { ...state, mapping: { ...state.mapping, [action.key]: action.value } };
-    case 'SET_STEP': return { ...state, step: action.step };
-    case 'SET_LOADING': return { ...state, isLoading: action.value };
-    case 'SET_RESULT': return { ...state, result: action.result, step: 'DONE' };
-    case 'RESET': return { ...initialState };
-    default: return state;
+    case 'SET_FILE':
+      return { ...state, file: action.file };
+    case 'SET_PREVIEW':
+      return {
+        ...state,
+        headers: action.headers,
+        preview: action.preview,
+        totalRows: action.totalRows,
+        mapping: { ...state.mapping, ...action.mapping },
+        step: 'MAP',
+      };
+    case 'SET_MAPPING':
+      return { ...state, mapping: { ...state.mapping, [action.key]: action.value } };
+    case 'SET_STEP':
+      return { ...state, step: action.step };
+    case 'SET_LOADING':
+      return { ...state, isLoading: action.value };
+    case 'SET_RESULT':
+      return { ...state, result: action.result, step: 'DONE' };
+    case 'RESET':
+      return { ...initialState };
+    default:
+      return state;
   }
 }
+
+/** Header names we can recognise, so the mapping arrives mostly filled in. */
+const HEADER_HINTS: Record<keyof Omit<Mapping, 'categoryId'>, RegExp> = {
+  type: /^(type|kind|direction|debit\/credit)$/i,
+  amount: /^(amount|value|total|sum|price)$/i,
+  description: /^(description|desc|details|name|memo|payee|merchant)$/i,
+  date: /^(date|transaction date|posted|when)$/i,
+  notes: /^(notes?|comment|remark)$/i,
+};
+
+function guessMapping(headers: string[]): Partial<Mapping> {
+  const guess: Partial<Mapping> = {};
+  for (const [field, pattern] of Object.entries(HEADER_HINTS)) {
+    const match = headers.find((header) => pattern.test(header.trim()));
+    if (match) guess[field as keyof Mapping] = match;
+  }
+  return guess;
+}
+
+const REQUIRED_FIELDS: (keyof Mapping)[] = [
+  'type',
+  'amount',
+  'description',
+  'date',
+  'categoryId',
+];
 
 export default function ImportPage() {
   const [state, dispatch] = useReducer(reducer, initialState);
   const { data: categories } = useCategories();
+
+  const stepIndex = STEPS.findIndex((step) => step.key === state.step);
 
   const handleFile = async (file: File) => {
     dispatch({ type: 'SET_FILE', file });
@@ -75,9 +139,15 @@ export default function ImportPage() {
       const { data } = await api.post('/import/preview', formData, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
-      dispatch({ type: 'SET_PREVIEW', headers: data.headers, preview: data.preview, totalRows: data.totalRows });
-    } catch {
-      toast.error('Failed to parse CSV');
+      dispatch({
+        type: 'SET_PREVIEW',
+        headers: data.headers,
+        preview: data.preview,
+        totalRows: data.totalRows,
+        mapping: guessMapping(data.headers),
+      });
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not read that CSV file'));
     } finally {
       dispatch({ type: 'SET_LOADING', value: false });
     }
@@ -94,93 +164,189 @@ export default function ImportPage() {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
       dispatch({ type: 'SET_RESULT', result: data });
-      toast.success(`Imported ${data.inserted} transactions`);
-    } catch {
-      toast.error('Import failed');
+    } catch (err) {
+      toast.error(errorMessage(err, 'The import failed'));
     } finally {
       dispatch({ type: 'SET_LOADING', value: false });
     }
   };
 
-  const headerOptions = [
-    { value: '', label: '-- select column --' },
-    ...state.headers.map((h) => ({ value: h, label: h })),
+  const columnOptions = (placeholder: string) => [
+    { value: '', label: placeholder },
+    ...state.headers.map((header) => ({ value: header, label: header })),
   ];
 
-  const categoryOptions = [
-    { value: '', label: '-- select category --' },
-    ...(categories?.map((c) => ({ value: c.id, label: `${c.icon} ${c.name}` })) ?? []),
-  ];
+  const missingFields = REQUIRED_FIELDS.filter((field) => !state.mapping[field]);
 
   return (
-    <div>
-      <Topbar title="Import CSV" />
-      <div className="p-4 sm:p-6 max-w-2xl">
-        <div className="mb-6 flex items-center gap-2 text-sm">
-          {(['UPLOAD', 'MAP', 'PREVIEW', 'DONE'] as Step[]).map((s, i) => (
-            <span key={s} className={`flex items-center gap-2 ${state.step === s ? 'font-semibold text-blue-600' : 'text-gray-400'}`}>
-              {i > 0 && <span>→</span>}
-              {i + 1}. {s}
-            </span>
-          ))}
-        </div>
+    <>
+      <PageHeader
+        title="Import CSV"
+        description="Bring in transactions from your bank or another app"
+      />
+
+      <PageBody width="narrow" className="space-y-4">
+        <Stepper steps={STEPS} current={stepIndex} />
 
         {state.step === 'UPLOAD' && (
-          <CsvDropzone onFile={handleFile} />
+          <>
+            <CsvDropzone onFile={handleFile} isLoading={state.isLoading} />
+            <Alert tone="info" title="What your file needs">
+              One row per transaction, with columns for date, description, amount and type
+              (income or expense). Column names can be anything — you will map them next.
+            </Alert>
+          </>
         )}
 
         {state.step === 'MAP' && (
-          <div className="rounded-xl border border-gray-200 bg-white p-6 space-y-4">
-            <p className="text-sm text-gray-600">
-              Found <strong>{state.totalRows}</strong> rows. Map your CSV columns:
-            </p>
-            <Select label="Type column" options={headerOptions} value={state.mapping.type}
-              onChange={(e) => dispatch({ type: 'SET_MAPPING', key: 'type', value: e.target.value })} />
-            <Select label="Amount column" options={headerOptions} value={state.mapping.amount}
-              onChange={(e) => dispatch({ type: 'SET_MAPPING', key: 'amount', value: e.target.value })} />
-            <Select label="Description column" options={headerOptions} value={state.mapping.description}
-              onChange={(e) => dispatch({ type: 'SET_MAPPING', key: 'description', value: e.target.value })} />
-            <Select label="Date column" options={headerOptions} value={state.mapping.date}
-              onChange={(e) => dispatch({ type: 'SET_MAPPING', key: 'date', value: e.target.value })} />
-            <Select label="Notes column (optional)" options={[{ value: '', label: '-- skip --' }, ...state.headers.map((h) => ({ value: h, label: h }))]} value={state.mapping.notes}
-              onChange={(e) => dispatch({ type: 'SET_MAPPING', key: 'notes', value: e.target.value })} />
-            <Select label="Default Category" options={categoryOptions} value={state.mapping.categoryId}
-              onChange={(e) => dispatch({ type: 'SET_MAPPING', key: 'categoryId', value: e.target.value })} />
-            <Button
-              onClick={() => dispatch({ type: 'SET_STEP', step: 'PREVIEW' })}
-              disabled={!state.mapping.type || !state.mapping.amount || !state.mapping.description || !state.mapping.date || !state.mapping.categoryId}
-            >
-              Preview →
-            </Button>
-          </div>
+          <Card className="space-y-4">
+            <CardHeader
+              as="h2"
+              title="Map your columns"
+              description={`${state.totalRows} rows found in ${state.file?.name ?? 'your file'}`}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Select
+                label="Date"
+                required
+                options={columnOptions('Select a column')}
+                value={state.mapping.date}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_MAPPING', key: 'date', value: event.target.value })
+                }
+              />
+              <Select
+                label="Amount"
+                required
+                options={columnOptions('Select a column')}
+                value={state.mapping.amount}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_MAPPING', key: 'amount', value: event.target.value })
+                }
+              />
+              <Select
+                label="Description"
+                required
+                options={columnOptions('Select a column')}
+                value={state.mapping.description}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_MAPPING', key: 'description', value: event.target.value })
+                }
+              />
+              <Select
+                label="Type"
+                required
+                hint="The column holding income or expense."
+                options={columnOptions('Select a column')}
+                value={state.mapping.type}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_MAPPING', key: 'type', value: event.target.value })
+                }
+              />
+              <Select
+                label="Notes"
+                hint="Optional."
+                options={columnOptions('Skip this field')}
+                value={state.mapping.notes}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_MAPPING', key: 'notes', value: event.target.value })
+                }
+              />
+              <Select
+                label="Category for every row"
+                required
+                hint="Applied to all imported rows. You can re-categorise later."
+                options={[
+                  { value: '', label: 'Select a category' },
+                  ...(categories ?? []).map((category) => ({
+                    value: category.id,
+                    label: category.name,
+                  })),
+                ]}
+                value={state.mapping.categoryId}
+                onChange={(event) =>
+                  dispatch({ type: 'SET_MAPPING', key: 'categoryId', value: event.target.value })
+                }
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 border-t border-ink-200 pt-4">
+              <Button variant="ghost" icon={ArrowLeft} onClick={() => dispatch({ type: 'RESET' })}>
+                Start over
+              </Button>
+              <Button
+                iconAfter={ArrowRight}
+                disabled={missingFields.length > 0}
+                onClick={() => dispatch({ type: 'SET_STEP', step: 'PREVIEW' })}
+              >
+                Review import
+              </Button>
+            </div>
+          </Card>
         )}
 
         {state.step === 'PREVIEW' && (
           <div className="space-y-4">
-            <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-              <table className="w-full text-xs">
-                <thead className="bg-gray-50">
+            <Card>
+              <CardHeader
+                as="h2"
+                title="Review before importing"
+                description={`The first ${state.preview.length} of ${state.totalRows} rows`}
+              />
+              <dl className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-3">
+                {(
+                  [
+                    ['Date', state.mapping.date],
+                    ['Amount', state.mapping.amount],
+                    ['Description', state.mapping.description],
+                    ['Type', state.mapping.type],
+                    ['Notes', state.mapping.notes || 'Not imported'],
+                    [
+                      'Category',
+                      categories?.find((category) => category.id === state.mapping.categoryId)
+                        ?.name ?? '',
+                    ],
+                  ] as const
+                ).map(([label, value]) => (
+                  <div key={label}>
+                    <dt className="text-xs text-ink-500">{label}</dt>
+                    <dd className="truncate font-medium text-ink-900">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </Card>
+
+            <TableWrap>
+              <Table caption="Preview of the rows to import">
+                <thead>
                   <tr>
-                    {state.headers.map((h) => (
-                      <th key={h} className="px-3 py-2 text-left font-medium text-gray-600">{h}</th>
+                    {state.headers.map((header) => (
+                      <Th key={header}>{header}</Th>
                     ))}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {state.preview.map((row, i) => (
-                    <tr key={i}>
-                      {state.headers.map((h) => (
-                        <td key={h} className="px-3 py-2 text-gray-700">{row[h]}</td>
+                <tbody>
+                  {state.preview.map((row, index) => (
+                    <Tr key={index}>
+                      {state.headers.map((header) => (
+                        <Td key={header} className="whitespace-nowrap text-ink-600">
+                          {row[header]}
+                        </Td>
                       ))}
-                    </tr>
+                    </Tr>
                   ))}
                 </tbody>
-              </table>
-            </div>
-            <p className="text-sm text-gray-500">Showing first 20 rows of {state.totalRows}</p>
-            <div className="flex gap-3">
-              <Button variant="secondary" onClick={() => dispatch({ type: 'SET_STEP', step: 'MAP' })}>
-                ← Back
+              </Table>
+            </TableWrap>
+
+            <div className="flex items-center justify-between gap-3">
+              <Button
+                variant="secondary"
+                icon={ArrowLeft}
+                onClick={() => dispatch({ type: 'SET_STEP', step: 'MAP' })}
+              >
+                Back to mapping
               </Button>
               <Button onClick={handleConfirm} isLoading={state.isLoading}>
                 Import {state.totalRows} rows
@@ -190,19 +356,39 @@ export default function ImportPage() {
         )}
 
         {state.step === 'DONE' && state.result && (
-          <div className="rounded-xl border border-gray-200 bg-white p-8 text-center">
-            <span className="text-5xl">✅</span>
-            <h3 className="mt-4 text-xl font-semibold">Import complete!</h3>
-            <p className="mt-2 text-gray-600">
-              <strong className="text-green-600">{state.result.inserted}</strong> transactions imported,{' '}
-              <strong className="text-yellow-600">{state.result.skipped}</strong> skipped
+          <Card className="text-center">
+            <span
+              aria-hidden="true"
+              className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-positive-50 text-positive-600"
+            >
+              <CheckCircle2 className="h-5 w-5" />
+            </span>
+            <h2 className="mt-3 text-lg font-semibold">Import complete</h2>
+            <p className="mt-1 text-base text-ink-600">
+              <span className="tabular font-semibold text-ink-900">{state.result.inserted}</span>{' '}
+              transactions imported
+              {state.result.skipped > 0 && (
+                <>
+                  {', '}
+                  <span className="tabular font-semibold text-caution-700">
+                    {state.result.skipped}
+                  </span>{' '}
+                  rows skipped because they could not be read
+                </>
+              )}
+              .
             </p>
-            <Button className="mt-6" onClick={() => dispatch({ type: 'RESET' })}>
-              Import another file
-            </Button>
-          </div>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              <LinkButton href="/transactions" variant="primary" iconAfter={ArrowRight}>
+                View transactions
+              </LinkButton>
+              <Button variant="secondary" onClick={() => dispatch({ type: 'RESET' })}>
+                Import another file
+              </Button>
+            </div>
+          </Card>
         )}
-      </div>
-    </div>
+      </PageBody>
+    </>
   );
 }

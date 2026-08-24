@@ -19,6 +19,10 @@ export const transactionFiltersSchema = z.object({
   startDate: emptyToUndefined.pipe(z.string().optional()).optional(),
   endDate: emptyToUndefined.pipe(z.string().optional()).optional(),
   search: emptyToUndefined.pipe(z.string().optional()).optional(),
+  sortBy: emptyToUndefined
+    .pipe(z.enum(['date', 'amount', 'description', 'category']).optional())
+    .optional(),
+  sortOrder: emptyToUndefined.pipe(z.enum(['asc', 'desc']).optional()).optional(),
   page: z.coerce.number().min(1).default(1),
   limit: z.coerce.number().min(1).max(100).default(20),
 });

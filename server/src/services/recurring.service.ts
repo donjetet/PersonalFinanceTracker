@@ -33,10 +33,16 @@ export async function updateRecurringRule(
   const rule = await prisma.recurringRule.findFirst({ where: { id, userId } });
   if (!rule) throw new AppError(404, 'Recurring rule not found');
 
+  if (data.categoryId) {
+    const category = await prisma.category.findFirst({ where: { id: data.categoryId, userId } });
+    if (!category) throw new AppError(404, 'Category not found');
+  }
+
   return prisma.recurringRule.update({
     where: { id },
     data: {
       ...data,
+      ...(data.startDate !== undefined && { startDate: new Date(data.startDate) }),
       ...(data.endDate !== undefined && {
         endDate: data.endDate ? new Date(data.endDate) : null,
       }),

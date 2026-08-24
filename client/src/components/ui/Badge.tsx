@@ -1,25 +1,37 @@
 import { cn } from '@/lib/utils';
+import type { LucideIcon } from 'lucide-react';
+
+type Tone = 'neutral' | 'positive' | 'negative' | 'caution' | 'accent';
 
 interface BadgeProps {
   children: React.ReactNode;
-  variant?: 'income' | 'expense' | 'info' | 'warning' | 'success';
+  tone?: Tone;
+  icon?: LucideIcon;
   className?: string;
 }
 
-export function Badge({ children, variant = 'info', className }: BadgeProps) {
+const TONES: Record<Tone, string> = {
+  neutral: 'bg-ink-100 text-ink-700 ring-ink-200',
+  positive: 'bg-positive-50 text-positive-700 ring-positive-200',
+  negative: 'bg-negative-50 text-negative-700 ring-negative-200',
+  caution: 'bg-caution-50 text-caution-700 ring-caution-200',
+  accent: 'bg-accent-50 text-accent-700 ring-accent-200',
+};
+
+/**
+ * Status pill. Pairs an icon with the label so meaning never rests on colour
+ * alone.
+ */
+export function Badge({ children, tone = 'neutral', icon: Icon, className }: BadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-        {
-          'bg-green-100 text-green-800': variant === 'income' || variant === 'success',
-          'bg-red-100 text-red-800': variant === 'expense',
-          'bg-blue-100 text-blue-800': variant === 'info',
-          'bg-yellow-100 text-yellow-800': variant === 'warning',
-        },
+        'inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium ring-1 ring-inset',
+        TONES[tone],
         className,
       )}
     >
+      {Icon && <Icon className="h-3 w-3" aria-hidden="true" />}
       {children}
     </span>
   );

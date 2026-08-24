@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 
 interface SidebarContextValue {
   isOpen: boolean;
@@ -8,7 +8,7 @@ interface SidebarContextValue {
   close: () => void;
 }
 
-export const SidebarContext = createContext<SidebarContextValue>({
+const SidebarContext = createContext<SidebarContextValue>({
   isOpen: false,
   toggle: () => {},
   close: () => {},
@@ -20,11 +20,11 @@ export function useSidebar() {
 
 export function SidebarProvider({ children }: { children: React.ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  return (
-    <SidebarContext.Provider
-      value={{ isOpen, toggle: () => setIsOpen((v) => !v), close: () => setIsOpen(false) }}
-    >
-      {children}
-    </SidebarContext.Provider>
-  );
+
+  // Stable callbacks: consumers use `close` as an effect dependency.
+  const close = useCallback(() => setIsOpen(false), []);
+  const toggle = useCallback(() => setIsOpen((open) => !open), []);
+  const value = useMemo(() => ({ isOpen, toggle, close }), [isOpen, toggle, close]);
+
+  return <SidebarContext.Provider value={value}>{children}</SidebarContext.Provider>;
 }

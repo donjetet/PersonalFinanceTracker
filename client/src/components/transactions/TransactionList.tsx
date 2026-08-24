@@ -1,136 +1,264 @@
 'use client';
 
+import { MoreHorizontal, Pencil, Receipt, SearchX, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
-import { useDeleteTransaction } from '@/hooks/useTransactions';
-import { Badge } from '@/components/ui/Badge';
-import { Button } from '@/components/ui/Button';
+import { Amount } from '@/components/common/Amount';
+import { CategoryIcon } from '@/components/common/CategoryIcon';
+import { Button, IconButton } from '@/components/ui/Button';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DropdownItem, DropdownMenu } from '@/components/ui/DropdownMenu';
+import { EmptyState } from '@/components/ui/EmptyState';
 import { Modal } from '@/components/ui/Modal';
+import { Skeleton } from '@/components/ui/Skeleton';
+import {
+  SortableTh,
+  Table,
+  TableWrap,
+  Td,
+  Th,
+  Tr,
+  type SortDirection,
+} from '@/components/ui/Table';
+import { useDeleteTransaction } from '@/hooks/useTransactions';
+import { cn, errorMessage, formatDate, formatDateRelative } from '@/lib/utils';
+import type { Transaction, TransactionSortField } from '@/types';
 import { TransactionForm } from './TransactionForm';
-import { formatDate } from '@/lib/utils';
-import { useCurrency } from '@/providers/CurrencyProvider';
-import type { Transaction } from '@/types';
+import { TransactionItem } from './TransactionItem';
 
 interface Props {
   transactions: Transaction[];
+  isLoading: boolean;
+  /** Dimmed while a refetch is in flight, so the list never blanks out. */
+  isRefreshing?: boolean;
+  sortBy: TransactionSortField;
+  sortOrder: SortDirection;
+  onSort: (field: TransactionSortField) => void;
+  isFiltered: boolean;
+  onClearFilters: () => void;
+  onAdd: () => void;
 }
 
-export function TransactionList({ transactions }: Props) {
-  const [editTx, setEditTx] = useState<Transaction | null>(null);
-  const [deleteTxId, setDeleteTxId] = useState<string | null>(null);
+export function TransactionList({
+  transactions,
+  isLoading,
+  isRefreshing,
+  sortBy,
+  sortOrder,
+  onSort,
+  isFiltered,
+  onClearFilters,
+  onAdd,
+}: Props) {
+  const [editing, setEditing] = useState<Transaction | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
   const deleteMutation = useDeleteTransaction();
-  const { formatCurrency } = useCurrency();
+
+  const handleDelete = async () => {
+    if (!pendingDelete) return;
+    try {
+      await deleteMutation.mutateAsync(pendingDelete.id);
+      toast.success('Transaction deleted');
+      setPendingDelete(null);
+    } catch (err) {
+      toast.error(errorMessage(err, 'Could not delete the transaction'));
+    }
+  };
+
+  if (isLoading) return <ListSkeleton />;
 
   if (transactions.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-200 py-16 text-gray-400">
-        <span className="text-4xl mb-3">💸</span>
-        <p className="text-sm">No transactions found</p>
+      <div className="rounded-lg border border-ink-200 bg-white shadow-xs">
+        {isFiltered ? (
+          <EmptyState
+            icon={SearchX}
+            title="No matching transactions"
+            description="Nothing matches the current filters. Try widening the date range or clearing them."
+            action={
+              <Button variant="secondary" onClick={onClearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Receipt}
+            title="No transactions yet"
+            description="Add your first income or expense, or import a CSV to get started."
+            action={<Button onClick={onAdd}>Add transaction</Button>}
+          />
+        )}
       </div>
     );
   }
 
-  const handleDelete = async () => {
-    if (!deleteTxId) return;
-    try {
-      await deleteMutation.mutateAsync(deleteTxId);
-      toast.success('Transaction deleted');
-      setDeleteTxId(null);
-    } catch {
-      toast.error('Failed to delete');
-    }
-  };
+  const rowActions = (transaction: Transaction) => (
+    <DropdownMenu
+      trigger={(triggerProps) => (
+        <IconButton
+          {...triggerProps}
+          label={`Actions for ${transaction.description}`}
+          icon={MoreHorizontal}
+          size="sm"
+        />
+      )}
+    >
+      <DropdownItem icon={Pencil} onClick={() => setEditing(transaction)}>
+        Edit
+      </DropdownItem>
+      <DropdownItem icon={Trash2} tone="danger" onClick={() => setPendingDelete(transaction)}>
+        Delete
+      </DropdownItem>
+    </DropdownMenu>
+  );
+
+  const sortHandler = (key: string) => onSort(key as TransactionSortField);
 
   return (
     <>
-      <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead className="bg-gray-50 text-gray-600">
-            <tr>
-              <th className="px-4 py-3 text-left font-medium">Date</th>
-              <th className="px-4 py-3 text-left font-medium">Description</th>
-              <th className="px-4 py-3 text-left font-medium">Category</th>
-              <th className="px-4 py-3 text-left font-medium">Type</th>
-              <th className="px-4 py-3 text-right font-medium">Amount</th>
-              <th className="px-4 py-3 text-right font-medium">Actions</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-gray-100">
-            {transactions.map((tx) => (
-              <tr key={tx.id} className="hover:bg-gray-50">
-                <td className="px-4 py-3 text-gray-500">{formatDate(tx.date)}</td>
-                <td className="px-4 py-3 font-medium text-gray-900">{tx.description}</td>
-                <td className="px-4 py-3">
-                  <span className="flex items-center gap-1.5">
-                    <span
-                      className="flex h-6 w-6 items-center justify-center rounded-full text-xs"
-                      style={{ backgroundColor: tx.category.color + '22' }}
-                    >
-                      {tx.category.icon}
-                    </span>
-                    <span className="text-gray-600">{tx.category.name}</span>
-                  </span>
-                </td>
-                <td className="px-4 py-3">
-                  <Badge variant={tx.type === 'INCOME' ? 'income' : 'expense'}>
-                    {tx.type}
-                  </Badge>
-                </td>
-                <td
-                  className={`px-4 py-3 text-right font-semibold ${
-                    tx.type === 'INCOME' ? 'text-green-600' : 'text-red-600'
-                  }`}
+      <div className={cn('transition-opacity', isRefreshing && 'opacity-60')}>
+        {/* Phone: a list reads better than a table scrolled sideways. */}
+        <ul className="divide-y divide-ink-100 overflow-hidden rounded-lg border border-ink-200 bg-white shadow-xs md:hidden">
+          {transactions.map((transaction) => (
+            <li key={transaction.id}>
+              <TransactionItem
+                transaction={transaction}
+                actions={<div className="ml-1">{rowActions(transaction)}</div>}
+              />
+            </li>
+          ))}
+        </ul>
+
+        <TableWrap className="hidden md:block">
+          <Table caption="Transactions, sortable by date, description, category and amount">
+            <thead>
+              <tr>
+                <SortableTh
+                  columnKey="date"
+                  activeKey={sortBy}
+                  direction={sortOrder}
+                  onSort={sortHandler}
                 >
-                  {tx.type === 'INCOME' ? '+' : '-'}{formatCurrency(tx.amount)}
-                </td>
-                <td className="px-4 py-3 text-right">
-                  <Button variant="ghost" size="sm" onClick={() => setEditTx(tx)}>
-                    Edit
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-red-600 hover:bg-red-50"
-                    onClick={() => setDeleteTxId(tx.id)}
-                  >
-                    Delete
-                  </Button>
-                </td>
+                  Date
+                </SortableTh>
+                <SortableTh
+                  columnKey="description"
+                  activeKey={sortBy}
+                  direction={sortOrder}
+                  onSort={sortHandler}
+                >
+                  Description
+                </SortableTh>
+                <SortableTh
+                  columnKey="category"
+                  activeKey={sortBy}
+                  direction={sortOrder}
+                  onSort={sortHandler}
+                >
+                  Category
+                </SortableTh>
+                <SortableTh
+                  columnKey="amount"
+                  activeKey={sortBy}
+                  direction={sortOrder}
+                  onSort={sortHandler}
+                  align="right"
+                >
+                  Amount
+                </SortableTh>
+                <Th align="right">
+                  <span className="sr-only">Actions</span>
+                </Th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {transactions.map((transaction) => (
+                <Tr key={transaction.id}>
+                  <Td className="whitespace-nowrap text-ink-500">
+                    <time dateTime={transaction.date} title={formatDate(transaction.date)}>
+                      {formatDateRelative(transaction.date)}
+                    </time>
+                  </Td>
+                  <Td>
+                    <p className="font-medium text-ink-900">{transaction.description}</p>
+                    {transaction.notes && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-ink-500">{transaction.notes}</p>
+                    )}
+                  </Td>
+                  <Td>
+                    <span className="flex items-center gap-2">
+                      <CategoryIcon
+                        icon={transaction.category.icon}
+                        name={transaction.category.name}
+                        color={transaction.category.color}
+                        size="sm"
+                      />
+                      <span className="text-ink-600">{transaction.category.name}</span>
+                    </span>
+                  </Td>
+                  <Td align="right" className="whitespace-nowrap">
+                    <Amount value={transaction.amount} type={transaction.type} />
+                  </Td>
+                  <Td align="right">
+                    <div className="flex justify-end">{rowActions(transaction)}</div>
+                  </Td>
+                </Tr>
+              ))}
+            </tbody>
+          </Table>
+        </TableWrap>
       </div>
 
       <Modal
-        isOpen={!!editTx}
-        onClose={() => setEditTx(null)}
-        title="Edit Transaction"
+        isOpen={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        title="Edit transaction"
+        description={editing?.description}
       >
-        {editTx && <TransactionForm transaction={editTx} onSuccess={() => setEditTx(null)} />}
+        {editing && (
+          <TransactionForm
+            transaction={editing}
+            onSuccess={() => setEditing(null)}
+            onCancel={() => setEditing(null)}
+          />
+        )}
       </Modal>
 
-      <Modal
-        isOpen={!!deleteTxId}
-        onClose={() => setDeleteTxId(null)}
-        title="Delete Transaction"
-        size="sm"
-      >
-        <p className="mb-4 text-gray-600">Are you sure you want to delete this transaction?</p>
-        <div className="flex gap-3">
-          <Button variant="secondary" onClick={() => setDeleteTxId(null)} className="flex-1">
-            Cancel
-          </Button>
-          <Button
-            variant="danger"
-            onClick={handleDelete}
-            isLoading={deleteMutation.isPending}
-            className="flex-1"
-          >
-            Delete
-          </Button>
-        </div>
-      </Modal>
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDelete(null)}
+        onConfirm={handleDelete}
+        isLoading={deleteMutation.isPending}
+        title="Delete transaction"
+        confirmLabel="Delete transaction"
+        message={
+          <>
+            <span className="font-medium text-ink-900">{pendingDelete?.description}</span> will be
+            removed permanently and your totals will be recalculated.
+          </>
+        }
+      />
     </>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-lg border border-ink-200 bg-white shadow-xs">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-3 border-b border-ink-100 px-4 py-3 last:border-0"
+        >
+          <Skeleton className="h-8 w-8 rounded-md" />
+          <div className="flex-1 space-y-1.5">
+            <Skeleton className="h-3.5 w-48" />
+            <Skeleton className="h-3 w-28" />
+          </div>
+          <Skeleton className="h-4 w-20" />
+        </div>
+      ))}
+    </div>
   );
 }

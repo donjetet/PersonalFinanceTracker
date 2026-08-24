@@ -1,26 +1,32 @@
 'use client';
 
-import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { z } from 'zod';
-import { useRouter } from 'next/navigation';
-import toast from 'react-hot-toast';
-import { useAuth } from '@/providers/AuthProvider';
-import { Input } from '@/components/ui/Input';
-import { Button } from '@/components/ui/Button';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import toast from 'react-hot-toast';
+import { z } from 'zod';
+import { PasswordInput } from '@/components/auth/PasswordInput';
+import { Alert } from '@/components/ui/Alert';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { errorMessage } from '@/lib/utils';
+import { useAuth } from '@/providers/AuthProvider';
 
 const schema = z.object({
-  name: z.string().min(2, 'Name must be at least 2 characters'),
-  email: z.string().email('Invalid email'),
-  password: z.string().min(8, 'Password must be at least 8 characters'),
+  name: z.string().min(2, 'Use at least 2 characters').max(100),
+  email: z.string().min(1, 'Enter your email').email('Enter a valid email address'),
+  password: z.string().min(8, 'Use at least 8 characters').max(100),
 });
 
 type FormData = z.infer<typeof schema>;
 
 export function RegisterForm() {
-  const { register: authRegister } = useAuth();
+  const { register: signUp } = useAuth();
   const router = useRouter();
+  const [formError, setFormError] = useState<string | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -28,48 +34,56 @@ export function RegisterForm() {
   } = useForm<FormData>({ resolver: zodResolver(schema) });
 
   const onSubmit = async (data: FormData) => {
+    setFormError(null);
     try {
-      await authRegister(data.name, data.email, data.password);
+      await signUp(data.name, data.email, data.password);
+      toast.success('Account created');
       router.push('/dashboard');
-      toast.success('Account created!');
-    } catch (err: unknown) {
-      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message ?? 'Registration failed';
-      toast.error(msg);
+    } catch (err) {
+      setFormError(errorMessage(err, 'Could not create the account'));
     }
   };
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4" noValidate>
+      {formError && <Alert tone="error">{formError}</Alert>}
+
       <Input
         label="Name"
-        type="text"
-        id="name"
-        placeholder="John Doe"
+        autoComplete="name"
+        placeholder="Alex Doe"
+        required
         error={errors.name?.message}
         {...register('name')}
       />
+
       <Input
         label="Email"
         type="email"
-        id="email"
+        autoComplete="email"
         placeholder="you@example.com"
+        required
         error={errors.email?.message}
         {...register('email')}
       />
-      <Input
+
+      <PasswordInput
         label="Password"
-        type="password"
-        id="password"
-        placeholder="Min. 8 characters"
+        autoComplete="new-password"
+        placeholder="At least 8 characters"
+        hint="Use 8 characters or more."
+        required
         error={errors.password?.message}
         {...register('password')}
       />
-      <Button type="submit" className="w-full" isLoading={isSubmitting} size="lg">
+
+      <Button type="submit" size="lg" fullWidth isLoading={isSubmitting}>
         Create account
       </Button>
-      <p className="text-center text-sm text-gray-600">
+
+      <p className="text-center text-sm text-ink-500">
         Already have an account?{' '}
-        <Link href="/login" className="font-medium text-blue-600 hover:underline">
+        <Link href="/login" className="font-medium text-accent-600 hover:underline">
           Sign in
         </Link>
       </p>

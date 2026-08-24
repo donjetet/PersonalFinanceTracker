@@ -1,13 +1,15 @@
 'use client';
 
-import { createContext, useContext, useState, useEffect } from 'react';
+import { createContext, useContext, useMemo } from 'react';
 import { useAuth } from './AuthProvider';
-import api from '@/lib/api';
+import { currencySymbol, formatCompactCurrency, formatCurrency } from '@/lib/utils';
 
 interface CurrencyContextValue {
   currency: string;
-  setCurrency: (code: string) => Promise<void>;
+  symbol: string;
   formatCurrency: (amount: number) => string;
+  /** Short form for chart axes and other tight spaces. */
+  formatCompact: (amount: number) => string;
 }
 
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
@@ -20,7 +22,7 @@ export const SUPPORTED_CURRENCIES = [
   { code: 'CAD', label: 'Canadian Dollar', symbol: 'CA$' },
   { code: 'AUD', label: 'Australian Dollar', symbol: 'A$' },
   { code: 'CHF', label: 'Swiss Franc', symbol: 'CHF' },
-  { code: 'CNY', label: 'Chinese Yuan', symbol: '¥' },
+  { code: 'CNY', label: 'Chinese Yuan', symbol: 'CN¥' },
   { code: 'INR', label: 'Indian Rupee', symbol: '₹' },
   { code: 'BRL', label: 'Brazilian Real', symbol: 'R$' },
   { code: 'MXN', label: 'Mexican Peso', symbol: 'MX$' },
@@ -28,40 +30,28 @@ export const SUPPORTED_CURRENCIES = [
   { code: 'SGD', label: 'Singapore Dollar', symbol: 'S$' },
   { code: 'AED', label: 'UAE Dirham', symbol: 'AED' },
   { code: 'TRY', label: 'Turkish Lira', symbol: '₺' },
-  { code: 'PLN', label: 'Polish Złoty', symbol: 'zł' },
+  { code: 'PLN', label: 'Polish Zloty', symbol: 'zł' },
 ];
 
-function fmt(amount: number, currency: string): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency }).format(amount);
-}
-
+/**
+ * Formatting only. The user's currency lives on their profile, so it is read
+ * from auth state and changed through `updateProfile` — one source of truth.
+ */
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
-  const [currency, setCurrencyState] = useState('USD');
+  const currency = user?.currency ?? 'USD';
 
-  // Sync with user preference whenever user loads/changes
-  useEffect(() => {
-    if (user?.currency) {
-      setCurrencyState(user.currency);
-    }
-  }, [user?.currency]);
-
-  const setCurrency = async (code: string) => {
-    setCurrencyState(code); // optimistic update
-    await api.patch('/auth/me', { currency: code });
-  };
-
-  return (
-    <CurrencyContext.Provider
-      value={{
-        currency,
-        setCurrency,
-        formatCurrency: (amount) => fmt(amount, currency),
-      }}
-    >
-      {children}
-    </CurrencyContext.Provider>
+  const value = useMemo<CurrencyContextValue>(
+    () => ({
+      currency,
+      symbol: currencySymbol(currency),
+      formatCurrency: (amount) => formatCurrency(amount, currency),
+      formatCompact: (amount) => formatCompactCurrency(amount, currency),
+    }),
+    [currency],
   );
+
+  return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
 }
 
 export function useCurrency() {

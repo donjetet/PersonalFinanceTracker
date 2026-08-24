@@ -1,18 +1,25 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import api from '@/lib/api';
-import type { Transaction, TransactionListResponse } from '@/types';
+import type {
+  SortOrder,
+  Transaction,
+  TransactionListResponse,
+  TransactionSortField,
+} from '@/types';
 
-interface TransactionFilters {
+export interface TransactionQuery {
   type?: string;
   categoryId?: string;
   startDate?: string;
   endDate?: string;
   search?: string;
+  sortBy?: TransactionSortField;
+  sortOrder?: SortOrder;
   page?: number;
   limit?: number;
 }
 
-export function useTransactions(filters: TransactionFilters = {}) {
+export function useTransactions(filters: TransactionQuery = {}) {
   return useQuery<TransactionListResponse>({
     queryKey: ['transactions', filters],
     queryFn: () => {
@@ -22,6 +29,7 @@ export function useTransactions(filters: TransactionFilters = {}) {
       );
       return api.get('/transactions', { params }).then((r) => r.data);
     },
+    placeholderData: (previous) => previous,
   });
 }
 

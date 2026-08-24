@@ -14,6 +14,7 @@ interface AuthContextValue {
   login: (email: string, password: string) => Promise<void>;
   register: (name: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  updateProfile: (data: Partial<Pick<User, 'name' | 'currency' | 'emailAlerts'>>) => Promise<void>;
   isAuthenticated: boolean;
 }
 
@@ -61,6 +62,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(data.user);
   };
 
+  const updateProfile = async (
+    data: Partial<Pick<User, 'name' | 'currency' | 'emailAlerts'>>,
+  ) => {
+    const { data: updated } = await api.patch<User>('/auth/me', data);
+    setUser((current) => (current ? { ...current, ...updated } : updated));
+  };
+
   const logout = async () => {
     try {
       await api.post('/auth/logout');
@@ -79,6 +87,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        updateProfile,
         isAuthenticated: !!user && !!getAccessToken(),
       }}
     >

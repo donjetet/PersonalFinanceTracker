@@ -1,4 +1,6 @@
 export type TransactionType = 'INCOME' | 'EXPENSE';
+export type TransactionSortField = 'date' | 'amount' | 'description' | 'category';
+export type SortOrder = 'asc' | 'desc';
 export type RecurringFreq = 'DAILY' | 'WEEKLY' | 'MONTHLY';
 
 export interface User {
@@ -67,11 +69,19 @@ export interface RecurringRule {
   createdAt: string;
 }
 
-export interface AnalyticsSummary {
+export interface PeriodTotals {
   totalIncome: number;
   totalExpenses: number;
   net: number;
+}
+
+export interface AnalyticsSummary extends PeriodTotals {
   savingsRate: number;
+  /** Running balance of every transaction up to the end of the period. */
+  balance: number;
+  transactionCount: number;
+  /** Same totals for the preceding month, for month-over-month comparison. */
+  previous: PeriodTotals;
 }
 
 export interface SpendingTrendItem {

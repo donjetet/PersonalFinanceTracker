@@ -12,8 +12,19 @@ interface Filters {
   startDate?: string;
   endDate?: string;
   search?: string;
+  sortBy?: SortField;
+  sortOrder?: 'asc' | 'desc';
   page: number;
   limit: number;
+}
+
+type SortField = 'date' | 'amount' | 'description' | 'category';
+
+/** Maps the client's sort field onto a Prisma order clause. */
+function buildOrderBy(sortBy: SortField = 'date', sortOrder: 'asc' | 'desc' = 'desc') {
+  if (sortBy === 'category') return [{ category: { name: sortOrder } }, { date: 'desc' as const }];
+  if (sortBy === 'date') return [{ date: sortOrder }, { createdAt: sortOrder }];
+  return [{ [sortBy]: sortOrder }];
 }
 
 export async function getTransactions(userId: string, filters: Filters) {
@@ -22,7 +33,11 @@ export async function getTransactions(userId: string, filters: Filters) {
   if (filters.type) where.type = filters.type;
   if (filters.categoryId) where.categoryId = filters.categoryId;
   if (filters.search) {
-    where.description = { contains: filters.search };
+    // Case-insensitive, and notes count as searchable text too.
+    where.OR = [
+      { description: { contains: filters.search, mode: 'insensitive' } },
+      { notes: { contains: filters.search, mode: 'insensitive' } },
+    ];
   }
   if (filters.startDate || filters.endDate) {
     where.date = {
@@ -36,7 +51,7 @@ export async function getTransactions(userId: string, filters: Filters) {
     prisma.transaction.findMany({
       where,
       include: { category: true },
-      orderBy: { date: 'desc' },
+      orderBy: buildOrderBy(filters.sortBy, filters.sortOrder),
       skip: (filters.page - 1) * filters.limit,
       take: filters.limit,
     }),

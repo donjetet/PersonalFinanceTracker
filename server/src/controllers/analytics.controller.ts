@@ -21,7 +21,8 @@ export async function summary(req: Request, res: Response, next: NextFunction) {
 export async function spendingTrend(req: Request, res: Response, next: NextFunction) {
   try {
     const months = req.query.months ? Number(req.query.months) : 6;
-    const data = await analyticsService.getSpendingTrend(req.user!.id, months);
+    const { month, year } = getMonthYear(req);
+    const data = await analyticsService.getSpendingTrend(req.user!.id, months, month, year);
     res.json(data);
   } catch (err) {
     next(err);
