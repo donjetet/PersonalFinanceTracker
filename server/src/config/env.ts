@@ -1,7 +1,11 @@
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-dotenv.config();
+// On Vercel the platform injects env vars into process.env directly. Loading a
+// .env file there can only shadow them, so skip it outside local development.
+if (!process.env.VERCEL) {
+  dotenv.config();
+}
 
 const envSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -28,6 +32,22 @@ if (!parsed.success) {
   console.error(
     'Available env keys:',
     Object.keys(process.env).filter((k) => !k.includes('SECRET') && !k.includes('PASSWORD')),
+  );
+  // Lengths only, never values: distinguishes "not set" from "set to empty".
+  const probe = [
+    'DATABASE_URL',
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'CLIENT_URL',
+    'CRON_SECRET',
+  ];
+  console.error(
+    'Value lengths:',
+    JSON.stringify(
+      Object.fromEntries(
+        probe.map((k) => [k, process.env[k] === undefined ? 'NOT SET' : process.env[k]!.length]),
+      ),
+    ),
   );
   // Throw rather than process.exit: on serverless, exiting mid-init produces an
   // opaque FUNCTION_INVOCATION_FAILED with no message in the logs.
