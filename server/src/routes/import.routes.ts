@@ -3,7 +3,9 @@ import multer from 'multer';
 import * as ctrl from '../controllers/import.controller';
 import { authenticate } from '../middleware/authenticate';
 
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+// 4MB, kept under Vercel's 4.5MB request body cap so oversized uploads fail
+// with our own 413 instead of an opaque platform error.
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 4 * 1024 * 1024 } });
 const router = Router();
 router.use(authenticate);
 

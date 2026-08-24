@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 
 export class AppError extends Error {
@@ -25,6 +26,13 @@ export function errorHandler(
     return res.status(400).json({
       message: 'Validation error',
       errors: err.flatten().fieldErrors,
+    });
+  }
+
+  if (err instanceof MulterError) {
+    return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({
+      message:
+        err.code === 'LIMIT_FILE_SIZE' ? 'File too large (max 4MB)' : `Upload error: ${err.message}`,
     });
   }
 

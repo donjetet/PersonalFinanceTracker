@@ -8,6 +8,11 @@ import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
 
+// Behind Vercel's proxy. Without this, req.ip is the proxy address, so
+// express-rate-limit keys every caller to the same bucket and emits an
+// ERR_ERL_UNEXPECTED_X_FORWARDED_FOR validation error.
+app.set('trust proxy', 1);
+
 app.use(helmet());
 
 const allowedOrigins = env.CLIENT_URL

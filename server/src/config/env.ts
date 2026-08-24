@@ -14,7 +14,7 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   PORT: z.coerce.number().default(5000),
-  CLIENT_URL: z.string().default('http://localhost:3000'),
+  CLIENT_URL: z.string().min(1).default('http://localhost:3000'),
   CRON_SECRET: z.string().optional(),
   EMAIL_HOST: z.string().optional(),
   EMAIL_PORT: z.coerce.number().default(587),
@@ -23,7 +23,14 @@ const envSchema = z.object({
   EMAIL_FROM: z.string().default('noreply@financetracker.dev'),
 });
 
-const parsed = envSchema.safeParse(process.env);
+// Vercel (and some CI setups) inject declared-but-unfilled variables as empty
+// strings. '' satisfies z.string(), so it silently defeats .default() and
+// produces confusing downstream failures — normalise it to undefined first.
+const rawEnv = Object.fromEntries(
+  Object.entries(process.env).map(([key, value]) => [key, value === '' ? undefined : value]),
+);
+
+const parsed = envSchema.safeParse(rawEnv);
 
 if (!parsed.success) {
   const fieldErrors = parsed.error.flatten().fieldErrors;
