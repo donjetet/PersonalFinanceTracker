@@ -1,0 +1,5 @@
+{
+  "buildCommand": "npx prisma generate",
+  "rewrites": [{ "source": "/(.*)", "destination": "/api" }],
+  "crons": [{ "path": "/api/v1/jobs/recurring", "schedule": "0 0 * * *" }]
+}

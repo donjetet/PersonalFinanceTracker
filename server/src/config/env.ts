@@ -11,6 +11,7 @@ const envSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().default('7d'),
   PORT: z.coerce.number().default(5000),
   CLIENT_URL: z.string().default('http://localhost:3000'),
+  CRON_SECRET: z.string().optional(),
   EMAIL_HOST: z.string().optional(),
   EMAIL_PORT: z.coerce.number().default(587),
   EMAIL_USER: z.string().optional(),
