@@ -22,10 +22,16 @@ const envSchema = z.object({
 const parsed = envSchema.safeParse(process.env);
 
 if (!parsed.success) {
+  const fieldErrors = parsed.error.flatten().fieldErrors;
   console.error('❌ Invalid environment variables:');
-  console.error(JSON.stringify(parsed.error.flatten().fieldErrors, null, 2));
-  console.error('Available env keys:', Object.keys(process.env).filter(k => !k.includes('SECRET') && !k.includes('PASSWORD')));
-  process.exit(1);
+  console.error(JSON.stringify(fieldErrors, null, 2));
+  console.error(
+    'Available env keys:',
+    Object.keys(process.env).filter((k) => !k.includes('SECRET') && !k.includes('PASSWORD')),
+  );
+  // Throw rather than process.exit: on serverless, exiting mid-init produces an
+  // opaque FUNCTION_INVOCATION_FAILED with no message in the logs.
+  throw new Error(`Invalid environment variables: ${Object.keys(fieldErrors).join(', ')}`);
 }
 
 export const env = parsed.data;
