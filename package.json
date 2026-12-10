@@ -10,7 +10,9 @@
     "dev": "concurrently \"npm run dev --workspace=server\" \"npm run dev --workspace=client\"",
     "build": "npm run build --workspace=server && npm run build --workspace=client",
     "server": "npm run dev --workspace=server",
-    "client": "npm run dev --workspace=client"
+    "client": "npm run dev --workspace=client",
+    "test": "npm test --workspaces",
+    "typecheck": "npm run typecheck --workspaces"
   },
   "devDependencies": {
     "concurrently": "^8.2.2"

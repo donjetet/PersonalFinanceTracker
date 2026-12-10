@@ -1,3 +1,4 @@
+import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../config/database';
@@ -12,8 +13,15 @@ function signAccessToken(payload: { id: string; email: string; name: string }) {
 }
 
 function signRefreshToken(payload: { id: string }) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return jwt.sign(payload, env.JWT_REFRESH_SECRET, { expiresIn: env.JWT_REFRESH_EXPIRES_IN } as any);
+  // A random jwtid makes every refresh token unique. Without it, two tokens
+  // issued to the same user in the same second are identical strings: a login
+  // right after sign-up hits the unique constraint, and a refresh hands back
+  // the very token it was meant to retire.
+  return jwt.sign(payload, env.JWT_REFRESH_SECRET, {
+    expiresIn: env.JWT_REFRESH_EXPIRES_IN,
+    jwtid: randomUUID(),
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any);
 }
 
 export async function register(data: RegisterInput) {

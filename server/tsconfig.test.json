@@ -1,0 +1,15 @@
+{
+  // Type-checks the source, the Vercel entry point and the tests together.
+  // Tests use top-level await, which needs an ES module target.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "ES2022",
+    "declaration": false,
+    "declarationMap": false
+  },
+  "include": ["src/**/*", "api/**/*", "tests/**/*", "vitest.config.ts"]
+}
