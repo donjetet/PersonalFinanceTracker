@@ -1,6 +1,8 @@
 # Personal Finance Tracker
 
-A full-stack personal finance tracker built with **Next.js 15**, **Node.js/Express**, **TypeScript**, **Tailwind CSS**, **Prisma**, and **Recharts**.
+[![CI](https://github.com/donjetet/PersonalFinanceTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/donjetet/PersonalFinanceTracker/actions/workflows/ci.yml)
+
+A full-stack personal finance tracker built with **Next.js 16**, **Node.js/Express**, **TypeScript**, **Tailwind CSS**, **Prisma**, and **Recharts**.
 
 ## Features
 
@@ -17,17 +19,18 @@ A full-stack personal finance tracker built with **Next.js 15**, **Node.js/Expre
 
 | Layer | Tech |
 |-------|------|
-| Frontend | Next.js 15, TypeScript, Tailwind CSS |
+| Frontend | Next.js 16, TypeScript, Tailwind CSS |
 | Charts | Recharts |
 | State/Data | TanStack Query v5 |
 | Forms | React Hook Form + Zod |
 | Backend | Node.js, Express, TypeScript |
 | ORM | Prisma |
-| Database | SQLite (dev) |
+| Database | PostgreSQL |
 | Auth | JWT (jsonwebtoken) |
 | Email | Nodemailer |
 | CSV | csv-parse |
-| Jobs | node-cron |
+| Testing | Vitest, Supertest, React Testing Library, GitHub Actions |
+| Jobs | Vercel Cron in production, node-cron locally |
 
 ## Getting Started
 
@@ -86,6 +89,18 @@ EMAIL_FROM=you@gmail.com
 
 Leave `EMAIL_HOST` blank to disable email alerts.
 
+## Testing
+
+```bash
+npm test            # server and client test suites
+npm run typecheck   # TypeScript in both workspaces
+```
+
+- **API (32 tests, `server/tests/`)** — Vitest and Supertest against the real Express app. The database is an in-memory stand-in that enforces the schema's unique constraints, so no PostgreSQL is needed. Covers sign-up, login, `/me`, refresh-token rotation and reuse, logout revocation, the auth rate limit, recurring-rule scheduling, and the cron endpoint's secret check.
+- **Forms (10 tests, `client/src/**/*.test.tsx`)** — Vitest and React Testing Library on the register and transaction forms: validation messages, errors linked to their fields for screen readers, and the exact payload sent to the API.
+
+[GitHub Actions](.github/workflows/ci.yml) runs on every push and pull request: server build, type check and tests; client type check, tests and production build.
+
 ## API Reference
 
 Base URL: `http://localhost:5000/api/v1`
@@ -118,7 +133,7 @@ Base URL: `http://localhost:5000/api/v1`
 
 ```
 PersonalFinanceTracker/
-├── client/          # Next.js 15 App Router
+├── client/          # Next.js 16 App Router
 │   └── src/
 │       ├── app/         # Pages (auth + dashboard route groups)
 │       ├── components/  # UI, layout, feature components
